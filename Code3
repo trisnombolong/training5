@@ -1,3 +1,15 @@
+Jalankan di terminal controlplane06:
+helm repo add traefik https://traefik.github.io/charts
+
+
+Lalu perbarui daftar chart:
+helm repo update
+
+
+Terakhir, periksa apakah repository sudah terdaftar:
+helm repo list
+
+====================
 
 kubectl -n ingress-nginx wait --for=condition=Available deploy/ingress-nginx-controller --timeout=3m
 ====================
