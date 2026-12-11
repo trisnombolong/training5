@@ -45,3 +45,22 @@ kubectl rollout status deployment web
 Periksa:
 kubectl get pods -o wide
 kubectl get services
+
+
+
+================================
+
+Selanjutnya kita uji DNS Service (Misi 1A).
+
+Jalankan tiga perintah berikut satu per satu:
+kubectl exec client -- sh -c "curl -sSI -m 5 http://web | head -1"
+
+
+kubectl exec client -- sh -c "curl -sSI -m 5 http://web.lab3 | head -1"
+
+
+kubectl exec client -- sh -c "curl -sSI -m 5 http://web.lab3.svc.cluster.local | head -1"
+
+
+Target hasil ketiganya:
+HTTP/1.1 200 OK
