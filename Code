@@ -1,0 +1,71 @@
+1. Persiapan
+kubectl config set-context --current --namespace=default
+kubectl get nodes
+kubectl create namespace lab
+kubectl config set-context --current --namespace=lab
+kubectl run client --image=curlimages/curl --command -- sleep 86400
+kubectl get pods
+
+
+2. Buat file YAML
+nano web-probes.yaml
+
+
+Salin konfigurasi YAML Deployment dan Service dari jawaban sebelumnya, simpan (Ctrl+O, Enter, Ctrl+X).
+3. Deploy dan verifikasi
+kubectl apply -f web-probes.yaml
+kubectl rollout status deployment web
+kubectl get pods -o wide
+kubectl get services
+kubectl describe endpointslice -l kubernetes.io/service-name=web
+kubectl exec client -- curl -sI http://web
+
+
+4. Uji Readiness
+POD=$(kubectl get pods -l app=web -o jsonpath='{.items[0].metadata.name}')
+echo $POD
+kubectl exec "$POD" -- sh -c "rm /usr/share/nginx/html/index.html"
+kubectl get pods -w
+
+
+Tekan Ctrl+C setelah melihat perubahan status Pod.
+kubectl describe endpointslice -l kubernetes.io/service-name=web
+
+
+Tes trafik 10 kali:
+for i in $(seq 1 10); do
+  kubectl exec client -- curl -s -o /dev/null -w "%{http_code}\n" http://web
+done
+
+
+5. Uji Liveness
+Tunggu 15–30 detik, lalu:
+kubectl get pods
+kubectl describe pod "$POD"
+kubectl describe pod "$POD" | tail -10
+kubectl exec "$POD" -- ls -l /usr/share/nginx/html/
+
+
+6. Eksperimen opsional
+Edit file dan ubah readiness path dari / menjadi /healthz.
+nano web-probes.yaml
+
+
+Kemudian:
+kubectl apply -f web-probes.yaml
+kubectl get pods
+kubectl describe pods -l app=web | grep -i "readiness probe failed"
+
+
+Kembalikan path menjadi /, lalu:
+kubectl apply -f web-probes.yaml
+kubectl rollout status deployment web
+
+
+7. Cleanup
+kubectl delete -f web-probes.yaml
+kubectl delete pod client
+kubectl config set-context --current --namespace=default
+kubectl delete namespace lab
+kubectl get namespaces
+kubectl get pods -n default
