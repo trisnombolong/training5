@@ -1,0 +1,161 @@
+Langkah 1 — Start Minikube
+minikube start --driver=docker
+kubectl get nodes
+
+
+Langkah 2 — Namespace dan Pod Client
+kubectl create namespace lab2
+kubectl config set-context --current --namespace=lab2
+
+kubectl run client --image=curlimages/curl --command -- sleep 86400
+
+kubectl wait --for=condition=Ready pod/client --timeout=120s
+
+
+Langkah 3 — Buat file dua-web.yaml
+Simpan kode berikut sebagai dua-web.yaml.
+
+# WEB 1: DENGAN PROBE
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-probe
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web-probe
+  template:
+    metadata:
+      labels:
+        app: web-probe
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 3
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-probe
+spec:
+  selector:
+    app: web-probe
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# WEB 2: TANPA PROBE
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-noprobe
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web-noprobe
+  template:
+    metadata:
+      labels:
+        app: web-noprobe
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-noprobe
+spec:
+  selector:
+    app: web-noprobe
+  ports:
+    - port: 80
+      targetPort: 80
+
+
+
+Langkah 4 — Deploy
+kubectl apply -f dua-web.yaml
+
+kubectl wait --for=condition=Available deployment --all --timeout=120s
+
+kubectl get pods
+
+
+Hasil yang diharapkan: 5 Pod 1/1 Running, termasuk client.
+Langkah 5 — Tes kedua web
+kubectl exec client -- sh -c "for i in 1 2 3 4 5; do curl -sI http://web-probe | head -1; done"
+
+
+kubectl exec client -- sh -c "for i in 1 2 3 4 5; do curl -sI http://web-noprobe | head -1; done"
+
+
+Keduanya seharusnya menghasilkan HTTP 200.
+Langkah 6 — Rusak satu Pod masing-masing
+kubectl exec deploy/web-probe -- sh -c "rm /usr/share/nginx/html/index.html"
+
+
+kubectl exec deploy/web-noprobe -- sh -c "rm /usr/share/nginx/html/index.html"
+
+
+Langkah 7 — Bandingkan hasil
+7a. Cek status Pod
+kubectl get pods
+
+
+7b. Cek EndpointSlice
+kubectl get endpointslice -l kubernetes.io/service-name=web-probe -o jsonpath='{.items[*].endpoints[*].conditions.ready}'
+
+
+kubectl get endpointslice -l kubernetes.io/service-name=web-noprobe -o jsonpath='{.items[*].endpoints[*].conditions.ready}'
+
+
+7c. Tes HTTP 10 kali
+
+Web dengan probe:
+kubectl exec client -- sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sI http://web-probe | head -1; done"
+
+
+Web tanpa probe:
+kubectl exec client -- sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sI http://web-noprobe | head -1; done"
+
+
+Langkah 8 — Tunggu 30 detik
+kubectl get pods
+
+
+Tes ulang web tanpa probe:
+kubectl exec client -- sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sI http://web-noprobe | head -1; done"
+
+
+Langkah 9 — Periksa event
+kubectl get events --field-selector reason=Unhealthy
+
+
+Langkah 10 — Cleanup
+kubectl delete -f dua-web.yaml
+kubectl delete pod client
+kubectl delete namespace lab2
+
+
+Kembalikan namespace aktif ke default:
+kubectl config set-context --current --namespace=default
