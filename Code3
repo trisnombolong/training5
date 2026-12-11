@@ -80,3 +80,44 @@ kubectl exec client -- sh -c "curl -sSI -m 5 http://web.lab3.svc.cluster.local |
 
 Target hasil ketiganya:
 HTTP/1.1 200 OK
+
+==========================1B
+Oke, kita lanjut ke Misi 1 — Langkah 1B: Panggil dari namespace lain.
+
+Tujuan: membuktikan bahwa nama pendek Service (web) hanya bisa dikenali dari namespace yang sama. Dari namespace lain, kita harus menyebut nama Service beserta namespace-nya (web.lab3). Pasted text(5).txt
+
+1. Buat namespace lain
+kubectl create namespace lain
+
+
+2. Buat Pod tamu di namespace lain
+kubectl -n lain run tamu --image=curlimages/curl --command -- sleep 86400
+
+
+3. Tunggu sampai Pod siap
+kubectl -n lain wait --for=condition=Ready pod/tamu --timeout=120s
+
+
+Pastikan statusnya condition met.
+4. Uji nama pendek web
+kubectl -n lain exec tamu -- sh -c "curl -sSI -m 5 http://web | head -1"
+
+
+Hasil yang diharapkan: gagal
+curl: (6) Could not resolve host: web
+
+
+5. Uji nama Service beserta namespace
+kubectl -n lain exec tamu -- sh -c "curl -sSI -m 5 http://web.lab3 | head -1"
+
+
+Hasil yang diharapkan: berhasil
+HTTP/1.1 200 OK
+
+
+6. Periksa konfigurasi DNS Pod
+kubectl -n lain exec tamu -- sh -c "cat /etc/resolv.conf"
+
+
+Cari baris seperti:
+search lain.svc.cluster.local svc.cluster.local cluster.local
