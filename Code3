@@ -1,0 +1,47 @@
+Langkah 1 — Periksa cluster Kubernetes
+Jalankan:
+kubectl get nodes -o wide
+
+
+Pastikan kedua node Ready.
+Langkah 2 — Siapkan namespace lab3
+Modul menggunakan namespace lab3 agar tidak bercampur dengan praktikum sebelumnya. Pasted text(3).txt
+
+
+Jalankan:
+kubectl create namespace lab3
+
+
+Kemudian:
+kubectl config set-context --current --namespace=lab3
+
+
+Verifikasi:
+kubectl get namespaces
+kubectl config view --minify | grep namespace
+
+
+Langkah 3 — Buat Deployment web
+Jalankan satu per satu:
+kubectl create deployment web --image=nginx:1.28 --replicas=2
+
+
+Buat Service:
+kubectl expose deployment web --port=80
+
+
+Buat Pod client:
+kubectl run client --image=curlimages/curl --command -- sleep 86400
+
+
+Tunggu Pod client siap:
+kubectl wait --for=condition=Ready pod/client --timeout=120s
+
+
+Tunggu Deployment:
+kubectl rollout status deployment web
+
+
+Periksa:
+kubectl get pods -o wide
+kubectl get services
