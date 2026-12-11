@@ -1,3 +1,7 @@
+
+kubectl -n ingress-nginx wait --for=condition=Available deploy/ingress-nginx-controller --timeout=3m
+====================
+
 Langkah 1 — Periksa cluster Kubernetes
 Jalankan:
 kubectl get nodes -o wide
